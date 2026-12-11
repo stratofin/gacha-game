@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>抽寶遊戲</title>
+<meta name="claude:search" content="抽寶遊戲是一個關卡制的網頁抽獎模擬遊戲：玩家在限定的遊戲天數內打工賺代幣，再去抽一番賞、開卡包、買盒玩，在期限內完成收集任務就破關。紅白抽獎攤位風格，打工和抽一番賞、開卡包、拆盒玩時會由 8-bit 火柴人主角演出約 2 秒的像素動畫並配上音效，另有背包、圖鑑和成就。類似扭蛋、轉蛋、gacha 抽卡模擬器。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 熱鬧的抽獎攤位，興奮但整齊
+   IDEA: 一番賞店頭的獎品看板加上打工班表
+   PICTURE: 目前所在的獎池看板或班表就是畫面主體，開箱時整片翻牌
+   COLOUR and TYPE: 攤位紅主色、白底、亮黃強調；Noto Sans TC 900 標題
+   LAYOUT: 紅色頂帶放關卡、天數、時間、代幣與分頁；下方任務條，再下方看板與操作 */
+:root{color-scheme:light dark;--bg:light-dark(#fff8f3,#180e0d);--ink:light-dark(#1d1312,#fbeeea);--mut:light-dark(#76625e,#b9a29d);--card:light-dark(#fff,#261816);--line:light-dark(#f0ddd6,#3a2623);--red:#d7261e;--red2:light-dark(#b01c15,#ff5a4f);--yel:#ffcf24;--ok:light-dark(#11845b,#3ccf91)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:8px 16px;font-weight:700;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+button.go{background:var(--red);color:#fff;box-shadow:0 3px 0 #8d140e}
+button.go:active{transform:translateY(2px);box-shadow:0 1px 0 #8d140e}
+button:disabled{opacity:.45;cursor:not-allowed}
+button small{font-weight:400;opacity:.85;margin-inline-start:6px}
+header{background:var(--red);color:#fff;padding:14px max(4vw,14px) 0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;max-width:1240px;margin:auto}
+h1{font-size:28px;font-weight:900;margin:0;letter-spacing:.02em}
+.stat{display:flex;flex-wrap:wrap;gap:8px 18px;margin-inline-start:auto;align-items:center}
+.stat div{line-height:1.1}.stat span{display:block;font-size:13px;opacity:.85}.stat b{font-size:22px;font-weight:900;white-space:nowrap}
+.coin b{color:var(--yel);font-size:30px}
+.clock{width:170px}.clock span{white-space:nowrap}.goal button .i{color:#fff}.clock i{display:block;height:6px;border-radius:3px;background:#ffffff40;margin-top:4px;overflow:hidden}.clock i u{display:block;height:100%;background:var(--yel)}
+nav{display:flex;gap:4px;overflow-x:auto;max-width:1240px;margin:12px auto 0}
+nav a{flex:none;color:#fff;text-decoration:none;padding:10px 14px;border-radius:12px 12px 0 0;font-weight:700;min-height:44px}
+nav a.on{background:var(--bg);color:var(--red2)}
+main{max-width:1240px;margin:auto;padding:18px max(4vw,14px) 60px}
+.goal{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:var(--card);border:2px solid var(--yel);border-radius:14px;padding:12px 16px;margin-bottom:18px}
+.goal b{font-size:17px}.goal .bar{flex:1 1 200px}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.bar u{display:block;height:100%;background:var(--red)}
+h2{font-size:24px;font-weight:900;margin:6px 0 4px}
+.lead{color:var(--mut);margin:0 0 14px}
+.panel{background:var(--card);border-radius:18px;padding:18px;box-shadow:0 1px 0 var(--line),0 8px 24px #0000000d;margin-bottom:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.tile{position:relative;background:var(--bg);border-radius:12px;padding:6px 6px 8px;text-align:center;border:2px solid var(--line)}
+.tile svg{display:block;width:100%;height:auto;border-radius:8px}
+.tile b{display:block;font-size:13px;line-height:1.3;margin-top:4px}
+.tile em{position:absolute;top:4px;right:4px;font-style:normal;font-size:12px;font-weight:900;background:var(--ink);color:var(--bg);border-radius:8px;padding:0 6px}
+.tile.no{opacity:.35;filter:grayscale(1)}
+.r-R{border-color:#4d8ef7}.r-SR{border-color:#a55cf0}.r-SSR{border-color:#f0a400;box-shadow:0 0 0 3px #ffcf2466}
+.rk{font-size:12px;font-weight:900;color:var(--mut)}
+.board{display:grid;gap:8px}
+.gr{display:grid;grid-template-columns:64px minmax(0,1fr) 96px;gap:12px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--bg)}
+.gr .L{font-size:30px;font-weight:900;color:var(--red2);text-align:center;line-height:1}
+.gr .n{font-size:13px;color:var(--mut)}
+.gr .c{text-align:right;font-weight:900;white-space:nowrap}
+.gr.out{opacity:.4}
+.jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.job{background:var(--bg);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.job b{font-size:18px}.job p{margin:0;color:var(--mut);font-size:14px}
+.job .pay{font-weight:900;color:var(--red2);font-size:20px}
+.ach{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:6px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ach.done b::after{content:" 已完成";color:var(--ok);font-size:13px}
+.st{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.st .panel{margin:0;display:flex;flex-direction:column;gap:8px}
+.st .panel.lock{opacity:.5}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px;background:var(--line)}
+.tag.ok{background:var(--ok);color:#fff}
+.log{font-size:14px;color:var(--mut);max-height:220px;overflow:auto;margin:0;padding-left:18px}
+textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:10px}
+#ov{position:fixed;inset:0;background:#0b0505cc;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+#ov.on{display:flex}
+#ov .box{background:var(--card);border-radius:20px;max-width:900px;width:100%;max-height:90vh;overflow:auto;padding:20px}
+#ov .grid .tile{animation:flip .5s both}
+@keyframes flip{from{transform:rotateY(90deg) scale(.8);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){#ov .grid .tile{animation:none}}
+.new{position:absolute;top:4px;left:4px;font-size:11px;font-weight:900;background:var(--yel);color:#1d1312;border-radius:6px;padding:0 5px}
+#ov .box.px{background:#140c24;max-width:520px;padding:10px;color:#fff;text-align:center}
+#ov .box.px canvas{display:block;width:100%;height:auto;image-rendering:crisp-edges;image-rendering:pixelated;border-radius:10px}
+#ov.anim{cursor:pointer}.skip{margin:8px 0 2px;font-size:13px;opacity:.75;display:flex;align-items:center;justify-content:center;gap:6px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-weight:700;display:none;z-index:10}
+.note{font-size:13px;color:var(--mut)}
+/* 圖示與圖形按鈕 */
+.i{width:1.25em;height:1.25em;vertical-align:-.25em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic{display:inline-flex;align-items:center;gap:6px}
+nav a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;padding:8px 12px 6px;min-width:64px}
+nav a .i{width:26px;height:26px}
+.stat .i{width:22px;height:22px;margin-inline-end:4px}
+.stat div{display:flex;align-items:center}
+.stat div>span{display:block}
+.coin .i{width:30px;height:30px}
+.goal .i{width:26px;height:26px;color:var(--red2)}
+.big{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:118px;min-height:118px;padding:12px 14px;border-radius:18px;text-align:center}
+.big .pic{position:relative;width:56px;height:56px;display:grid;place-items:center}
+.big .pic .i{width:52px;height:52px;stroke-width:1.6}
+.big .pic em{position:absolute;right:-12px;bottom:-4px;font-style:normal;font-size:14px;font-weight:900;background:var(--yel);color:#1d1312;border-radius:99px;padding:0 7px}
+.big .lb{font-size:16px}
+.big .pr{display:inline-flex;align-items:center;gap:4px;font-size:15px;font-weight:900}
+.big .pr .i{width:18px;height:18px}
+button.go.big{box-shadow:0 4px 0 #8d140e}
+.job{align-items:flex-start}
+.job .jh{display:flex;gap:12px;align-items:center}
+.job .jh span{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--red);color:#fff}
+.job .jh .i{width:32px;height:32px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--card);white-space:nowrap}
+.chip .i{width:17px;height:17px}
+.job button{width:100%;margin-top:auto}
+.thumb{width:44px;flex:none}.thumb svg{display:block;width:100%;height:auto;border-radius:6px}
+.gr .nm{display:flex;gap:8px;align-items:center}
+.banner{display:flex;gap:4px;background:var(--bg);border-radius:12px;padding:8px;justify-content:center}
+.banner svg{width:30%;max-width:74px;height:auto;border-radius:8px}
+.tile svg.i{width:17px;height:17px;display:inline-block;border-radius:0}.tile button{min-height:40px;padding:6px 8px;font-size:14px;gap:4px}
+.hint{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--mut);margin:0}
+.hint .i{color:var(--red2);margin-top:2px}
+@media(max-width:600px){h1{font-size:22px}.stat{margin:0}.coin b{font-size:24px}.gr{grid-template-columns:44px minmax(0,1fr) 70px}.grid{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}nav a{min-width:56px;padding:6px 8px 4px;font-size:12px}.big{min-width:96px;min-height:104px;flex:1 1 30%}.thumb{display:none}.jobs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.job{padding:10px}.job .jh span{width:44px;height:44px}.job .jh .i{width:26px;height:26px}.job button{padding:8px;font-size:14px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-goal" viewBox="0 0 24 24"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/></symbol>
+<symbol id="i-work" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/></symbol>
+<symbol id="i-kuji" viewBox="0 0 24 24"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/><path d="M15 7v10" stroke-dasharray="2 2.5"/><path d="M7 12h4"/></symbol>
+<symbol id="i-pack" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M5 6.5h14M5 17.5h14"/><path d="M12 9l1.1 2.2 2.4.3-1.8 1.6.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.6 2.4-.3z"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><rect x="3" y="10" width="18" height="11" rx="1"/><path d="M2 6.5h20V10H2zM12 6.5V21M12 6.5C10 2.5 6 3.5 7.5 6.5M12 6.5c2-4 6-3 4.5 0"/></symbol>
+<symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 9a7 7 0 0 1 14 0v12H5z"/><path d="M9 6V5a3 3 0 0 1 6 0v1M9 14h6v4H9z"/></symbol>
+<symbol id="i-dex" viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/><path d="M9 8h7M9 11h5"/></symbol>
+<symbol id="i-setup" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+<symbol id="i-stages" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14M15 6v14"/></symbol>
+<symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#ffcf24" stroke="#a87400"/><circle cx="12" cy="12" r="6" fill="none" stroke="#a87400" stroke-width="1.5"/><path d="M12 8.5v7" stroke="#a87400"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+<symbol id="i-store" viewBox="0 0 24 24"><path d="M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18M10 20v-6h4v6"/></symbol>
+<symbol id="i-deliver" viewBox="0 0 24 24"><circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/><path d="M8.5 17h7l2-7h3M3 7h6v6H3z"/></symbol>
+<symbol id="i-flyer" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z M15 3v4h4 M9 12h7M9 16h5"/></symbol>
+<symbol id="i-tutor" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z M14 7l3 3"/></symbol>
+<symbol id="i-market" viewBox="0 0 24 24"><path d="M3 10l2-6h14l2 6M3 10c0 1.5 1.5 2.5 3 2.5S9 11.5 9 10c0 1.5 1.5 2.5 3 2.5s3-1 3-2.5c0 1.5 1.5 2.5 3 2.5s3-1 3-2.5M5 12v8h14v-8"/></symbol>
+<symbol id="i-resale" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></symbol>
+<symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4a3 3 0 0 0 4 4M16 6h4a3 3 0 0 1-4 4M12 13v4M8 21h8M9 17h6"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-retry" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5"/></symbol>
+<symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+<symbol id="i-in" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+<symbol id="i-lotto" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="10" r="2"/><circle cx="15.5" cy="10" r="2"/><circle cx="12" cy="15.5" r="2"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+<symbol id="i-fire" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-3 3-5 5-5 8a7 7 0 0 0 7 7z"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/></symbol>
+<symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></symbol>
+</svg>
+<header><div class="top"><h1>抽寶遊戲</h1><div class="stat" id="stat"></div></div><nav id="nav"></nav></header>
+<main id="main"></main>
+<div id="ov" role="dialog" aria-modal="true"><div class="box" id="ovb"></div></div>
+<div id="toast" role="status"></div>
+<script>
+{
+/* ---------- 內容：示範主題（原創角色，可用主題包 JSON 替換） ---------- */
+const ORDER=['N','R','SR','SSR'];
+function buildTheme(tid,name,chars,kuji,boxSeries){
+  const items=[],cards=[],prizes=[],reg=[];let n=0,ci=0;
+  [['N',50],['R',18],['SR',8],['SSR',4]].forEach(([r,k])=>{for(let i=0;i<k;i++){n++;const ch=chars[n%chars.length];const id=`${tid}-card-${String(n).padStart(2,'0')}`;cards.push(id);items.push({id,name:`${ch.name} No.${n}`,category:'card',rarity:r,tags:[ch.id],no:n})}});
+  [['A',1,1,'SSR'],['B',1,3,'SSR'],['C',2,2,'SR'],['D',2,3,'SR'],['E',3,3,'R'],['F',3,3,'R'],['G',4,4,'N'],['H',8,4,'N']].forEach(([g,np,t,r])=>{for(let i=0;i<np;i++){const ch=chars[ci++%chars.length];const id=`${tid}-kuji-${g}${i+1}`;items.push({id,name:`${g}賞 ${ch.name}${kuji[g]}`,category:'kuji',rarity:r,tags:[ch.id],grade:g});prizes.push({grade:g,item:id,count:t})}});
+  items.push({id:`${tid}-kuji-last`,name:`最後賞 全員集合${kuji.last}`,category:'kuji',rarity:'SSR',tags:chars.map(c=>c.id),grade:'最後'});
+  for(let i=1;i<=12;i++){const ch=chars[(i-1)%chars.length];const id=`${tid}-box-${String(i).padStart(2,'0')}`;reg.push(id);items.push({id,name:`${ch.name} ${boxSeries[i<=6?0:1]}`,category:'blindbox',rarity:'R',tags:[ch.id]})}
+  items.push({id:`${tid}-box-secret`,name:`隱藏版 ${kuji.secret}`,category:'blindbox',rarity:'SSR',tags:['secret']});
+  return {id:tid,name,chars,items,pools:[
+    {id:`${tid}-kuji`,kind:'kuji',name:`一番賞 ${name}`,price:80,prizes,lastPrize:`${tid}-kuji-last`},
+    {id:`${tid}-pack`,kind:'pack',name:`${name} 卡包 第一彈`,price:50,cardsPerPack:5,rates:{N:.70,R:.22,SR:.07,SSR:.01},cards,minRarityPerPack:'R',pity:{rarity:'SSR',packs:30}},
+    {id:`${tid}-box`,kind:'blindbox',name:`${name} 盒玩`,price:60,regular:reg,secret:{item:`${tid}-box-secret`,rate:1/144},caseSize:12}],
+   achievements:[
+    {id:'ssr1',name:'閃耀時刻',desc:'第一張 SSR 卡',rule:{type:'distinct',filter:{category:'card',rarity:'SSR'},n:1},reward:100},
+    {id:'secret',name:'隱藏版獵人',desc:'抽到盒玩隱藏版',rule:{type:'items',items:[`${tid}-box-secret`]},reward:300},
+    {id:'triple',name:'三胞胎',desc:'同一款盒玩持有 3 個',rule:{type:'copies',filter:{category:'blindbox'},n:3},reward:60},
+    {id:'top',name:'上位賞收藏家',desc:'一番賞 A 到 D 賞任 2 種',rule:{type:'distinct',filter:{category:'kuji',grade:['A','B','C','D']},n:2},reward:200}]};
+}
+const GAME={
+  economy:{hoursPerDay:12,startHour:8,livingCost:60,resale:{N:10,R:30,SR:80,SSR:200},npcKuji:[4,9],
+    market:{min:.5,max:1.8,hotChance:.08,hot:[2,3]},
+    lottery:{price:50,perDay:3,prizes:[[3000,.005,'頭獎'],[500,.025,'二獎'],[100,.07,'三獎'],[30,.2,'小獎']]}},
+  jobs:[
+    {id:'store',name:'便利商店',hours:4,pay:[160,160],desc:'最穩定的班'},
+    {id:'deliver',name:'外送',hours:2,pay:[50,130],desc:'看運氣，有時小費很多'},
+    {id:'flyer',name:'發傳單',hours:1,pay:[35,35],desc:'填零碎時間'},
+    {id:'tutor',name:'家教',hours:3,pay:[210,210],fromDay:3,desc:'第 3 天起有學生'},
+    {id:'market',name:'市集擺攤',hours:6,pay:[150,450],weekdays:[6,7],desc:'只有週末，收入波動大'}],
+  themes:[
+    buildTheme('star','星港小隊',[{id:'hoshi',name:'小星',c:'#f25f5c'},{id:'tsuki',name:'阿月',c:'#4d7cfe'},{id:'rai',name:'雷雷',c:'#e0a100'},{id:'nami',name:'波波',c:'#18a999'},{id:'kiri',name:'霧霧',c:'#8e7cc3'},{id:'en',name:'焰焰',c:'#ef7d22'}],{A:'大型公仔',B:'抱枕',C:'景品公仔',D:'掛畫',E:'壓克力立牌',F:'玻璃杯',G:'毛巾',H:'徽章',last:'公仔',secret:'金色星星'},['睡衣款','泳裝款']),
+    buildTheme('sea','海風冒險團',[{id:'anchor',name:'小錨',c:'#e23d3d'},{id:'blade',name:'阿鋒',c:'#2f9e44'},{id:'tide',name:'潮潮',c:'#f08c00'},{id:'pepper',name:'胡椒',c:'#d9a400'},{id:'hawk',name:'鷹鷹',c:'#7c5c3c'},{id:'herb',name:'藥藥',c:'#e86fa8'}],{A:'船首像公仔',B:'寶箱抱枕',C:'航海公仔',D:'通緝海報',E:'壓克力立牌',F:'馬克杯',G:'毛巾',H:'徽章',last:'寶船模型',secret:'彩虹寶珠'},['水手服款','宴會款'])],
+  stages:[
+    {id:'s1',theme:'star',name:'盒玩入門',days:3,startCoins:200,goalText:'3 天內集齊星港小隊盒玩 12 款常規款',goal:{type:'items',items:Array.from({length:12},(_,i)=>`star-box-${String(i+1).padStart(2,'0')}`)},tip:'單買會一直重複，存錢買整盒比較划算。'},
+    {id:'s2',theme:'star',name:'卡牌收藏家',days:5,startCoins:300,goalText:'5 天內收集全部 8 種 SR 卡',goal:{type:'distinct',filter:{category:'card',rarity:'SR'},n:8},tip:'每包至少一張 R，連 30 包沒 SSR 必出。'},
+    {id:'s3',theme:'sea',name:'一番賞決戰',days:6,startCoins:500,goalText:'6 天內拿到一番賞 A 賞',goal:{type:'items',items:['sea-kuji-A1']},tip:'A 賞只有 1 張，每天晚上其他客人也會來抽。早點出手，還是等籤變少再包台？'},
+    {id:'s4',theme:'sea',name:'鐵粉之路',days:6,startCoins:400,goalText:'6 天內集齊同一個角色的一番賞、SR 以上卡牌、盒玩各一個',goal:{type:'any',rules:['anchor','blade','tide','pepper','hawk','herb'].map(t=>({type:'all',rules:[{type:'distinct',filter:{tag:t,category:'kuji'},n:1},{type:'distinct',filter:{tag:t,category:'card',rarity:['SR','SSR']},n:1},{type:'distinct',filter:{tag:t,category:'blindbox'},n:1}]}))},tip:'SR 卡最難拿，先看抽到誰的 SR，再補一番賞和盒玩。'}]
+};
+
+/* ---------- 工具 ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const WD=['','週一','週二','週三','週四','週五','週六','週日'];
+let IT={};function index(){IT={};GAME.themes.forEach(t=>t.items.forEach(it=>{IT[it.id]=Object.assign({theme:t.id},it)}))}
+const theme=id=>GAME.themes.find(t=>t.id===id);
+const stage=id=>GAME.stages.find(s=>s.id===id);
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2200)}
+
+/* ---------- 存檔 ---------- */
+const KEY='choubao.v1';
+let S=load();
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.cleared)return s}catch(e){}return{cleared:[],dex:{},run:null}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+/* ---------- 規則積木 ---------- */
+function match(it,f){for(const k in f){const want=[].concat(f[k]);if(!want.length)continue;const have=k==='tag'?(it.tags||[]):[it[k]];if(!want.some(w=>have.includes(w)))return false}return true}
+function owned(){const R=S.run;return Object.keys(R.inv).filter(id=>R.inv[id]>0&&IT[id]&&IT[id].theme===R.theme).map(id=>IT[id])}
+function prog(r){const R=S.run;switch(r.type){
+  case'items':{const a=r.items.filter(id=>R.inv[id]>0).length;return[a,r.items.length]}
+  case'distinct':return[Math.min(owned().filter(it=>match(it,r.filter||{})).length,r.n),r.n];
+  case'copies':return[Math.min(Math.max(0,...owned().filter(it=>match(it,r.filter||{})).map(it=>R.inv[it.id])),r.n),r.n];
+  case'all':{const p=r.rules.map(prog);return[p.reduce((a,x)=>a+x[0],0),p.reduce((a,x)=>a+x[1],0)]}
+  case'any':{const p=r.rules.map(prog).sort((x,y)=>y[0]/y[1]-x[0]/x[1]);return p[0]}}return[0,1]}
+function test(r){if(r.type==='all')return r.rules.every(test);if(r.type==='any')return r.rules.some(test);const[a,b]=prog(r);return a>=b}
+
+/* ---------- 美術：粗糙的佔位吉祥物 ---------- */
+function art(it){
+  if(it.image)return`<img src="${esc(it.image)}" alt="" style="width:100%;border-radius:8px">`;
+  const t=theme(it.theme);const ci=t.chars.findIndex(c=>(it.tags||[]).includes(c.id));
+  const gold=it.tags.length!==1||ci<0;const col=gold?'#e0a800':t.chars[ci].c;const k=ci<0?0:ci%3;
+  const bg={card:'#fff1cf',kuji:'#ffe0da',blindbox:'#dff0ff'}[it.category];
+  const ears=k===0?`<circle cx="33" cy="40" r="10" fill="${col}"/><circle cx="67" cy="40" r="10" fill="${col}"/>`:k===1?`<path d="M26 52 L32 24 L46 40Z M74 52 L68 24 L54 40Z" fill="${col}"/>`:`<rect x="30" y="14" width="9" height="34" rx="4" fill="${col}"/><rect x="61" y="14" width="9" height="34" rx="4" fill="${col}"/>`;
+  return`<svg viewBox="0 0 100 120" aria-hidden="true"><rect width="100" height="120" fill="${bg}"/>
+  ${it.category==='card'?`<path d="M0 92L100 40V62L0 114Z" fill="${col}" opacity=".2"/>`:''}
+  ${it.category==='kuji'?`<ellipse cx="50" cy="106" rx="32" ry="7" fill="#0002"/><rect x="24" y="96" width="52" height="11" rx="3" fill="${col}" opacity=".55"/>`:''}
+  ${it.category==='blindbox'?`<circle cx="16" cy="18" r="5" fill="${col}" opacity=".3"/><circle cx="86" cy="28" r="4" fill="${col}" opacity=".3"/><circle cx="82" cy="98" r="6" fill="${col}" opacity=".3"/>`:''}
+  ${ears}<circle cx="50" cy="64" r="28" fill="${col}"/><ellipse cx="50" cy="68" rx="19" ry="16" fill="#fff" opacity=".92"/>
+  <circle cx="43" cy="64" r="3.3" fill="#1d1312"/><circle cx="58" cy="63" r="2.6" fill="#1d1312"/>
+  <path d="M44 74Q50 78 56 73" stroke="#1d1312" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <circle cx="35" cy="72" r="3.4" fill="#ff8a8a" opacity=".75"/><circle cx="65" cy="72" r="3.4" fill="#ff8a8a" opacity=".75"/>
+  ${gold?`<path d="M50 6l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z" fill="#fff6b0" stroke="#e0a800"/>`:''}
+  ${it.grade?`<text x="7" y="22" font-size="${it.grade.length>1?12:20}" font-weight="900" fill="${col}">${esc(it.grade)}</text>`:''}
+  ${it.no?`<text x="93" y="114" font-size="10" text-anchor="end" fill="#0008">${it.no}</text>`:''}</svg>`}
+function tile(it,o={}){return`<div class="tile r-${it.rarity}${o.no?' no':''}"${o.d!=null?` style="animation-delay:${o.d}ms"`:''}>${o.isNew?'<span class="new">NEW</span>':''}${o.n>1?`<em>×${o.n}</em>`:''}${art(it)}<b>${esc(it.name)}</b><span class="rk">${it.rarity}</span></div>`}
+
+/* ---------- 關卡流程 ---------- */
+function startStage(id){const st=stage(id);S.run={seed:Math.floor(Math.random()*1e9),stage:id,theme:st.theme,day:1,hours:GAME.economy.hoursPerDay,coins:st.startCoins,inv:{},kuji:{},pity:{},ach:[],log:[`第 1 天開始，手上有 ${st.startCoins} 代幣。`]};save();location.hash='#goal';render()}
+function weekday(d){return((d-1)%7)+1}
+function log(m){S.run.log.unshift(`第 ${S.run.day} 天 ${clock()}｜${m}`);S.run.log.length=Math.min(S.run.log.length,80)}
+function clock(){const h=GAME.economy.startHour+GAME.economy.hoursPerDay-S.run.hours;return String(h).padStart(2,'0')+':00'}
+function pay(c){if(S.run.coins<c){toast(`代幣不夠，還差 ${c-S.run.coins}`);return false}S.run.coins-=c;return true}
+function doJob(j){const R=S.run;if(R.hours<j.hours)return toast('今天剩下的時間不夠');
+  const earn=rnd(j.pay[0],j.pay[1]);log(`${j.name} ${j.hours} 小時，賺 ${earn}`);
+  R.hours-=j.hours;R.coins+=earn;save();
+  play(sceneJob,{dur:2500,id:j.id,earn,cols:theme(R.theme).chars.map(c=>c.c),label:`${j.name}打工動畫`}).then(()=>{toast(`+${earn} 代幣`);render()})}
+function h01(x){let h=2166136261;for(const c of String(x)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}h^=h>>>15;h=Math.imul(h,2246822507);h^=h>>>13;return(h>>>0)/4294967296}
+function quote(id){const R=S.run,m=GAME.economy.market,base=GAME.economy.resale[IT[id].rarity],k=`${R.seed}|${R.day}|${id}`,r=h01(k);const hot=h01('hot'+k)<m.hotChance;const f=hot?m.hot[0]+r*(m.hot[1]-m.hot[0]):m.min+r*(m.max-m.min);return{p:Math.max(1,Math.round(base*f)),hot,f,base}}
+function dupes(){const R=S.run;return Object.keys(R.inv).filter(id=>R.inv[id]>1&&IT[id]&&IT[id].theme===R.theme)}
+function sell(ids){const R=S.run;let earn=0,n=0;ids.forEach(id=>{const x=R.inv[id]-1;if(x>0){const q=quote(id).p;earn+=q*x;n+=x;R.inv[id]=1}});if(!n)return toast('沒有重複品可以賣');R.coins+=earn;log(`二手賣出 ${n} 件，賺 ${earn}`);toast(`+${earn} 代幣`);save();render()}
+function sellOne(id){const R=S.run;if(!(R.inv[id]>1))return;const q=quote(id).p;R.inv[id]--;R.coins+=q;log(`二手賣出 ${IT[id].name}，賺 ${q}`);toast(`+${q} 代幣`);save();render()}
+function lotto(){const R=S.run,L=GAME.economy.lottery;R.lotto=R.lotto&&R.lotto.day===R.day?R.lotto:{day:R.day,n:0};if(R.lotto.n>=L.perDay)return toast(`今天最多買 ${L.perDay} 張`);if(!pay(L.price))return;R.lotto.n++;
+  let r=Math.random(),win=null;for(const pz of L.prizes){if(r<pz[1]){win=pz;break}r-=pz[1]}
+  if(win){R.coins+=win[0];log(`樂透中${win[2]}，得 ${win[0]}`)}else log(`樂透沒中 −${L.price}`);save();
+  play(sceneLotto,{dur:2200,win:!!win,amt:win?win[0]:0,label:'樂透開獎動畫'}).then(()=>open(`<div style="text-align:center"><div style="color:${win?'var(--red2)':'var(--mut)'}"><svg class="i" style="width:96px;height:96px;stroke-width:1.4" aria-hidden="true"><use href="#i-${win?'trophy':'lotto'}"/></svg></div><h2>${win?`中了${win[2]}！`:'沒中'}</h2><p class="lead">${win?`獲得 ${win[0]} 代幣`:`這張花了 ${L.price} 代幣，下次再試試手氣。`}今天還能買 ${L.perDay-R.lotto.n} 張。</p><button class="go ic" data-a="close"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>好</button></div>`))}
+function endDay(){const R=S.run,st=stage(R.stage),e=GAME.economy;R.coins-=e.livingCost;log(`生活費 −${e.livingCost}`);
+  const kp=theme(R.theme).pools.find(p=>p.kind==='kuji');if(kp){const k=kujiState(kp);let n=rnd(...e.npcKuji),took=[];for(let i=0;i<n&&left(k)>0;i++)took.push(drawOne(k));
+    const top=took.filter(id=>'ABCD'.includes(IT[id].grade));if(took.length)log(`其他客人抽走一番賞 ${took.length} 張${top.length?`，包含 ${top.map(id=>IT[id].grade).join('、')} 賞`:''}`);if(left(k)===0){log('一番賞被其他客人抽完了，最後賞被帶走，店家開了新的一台');S.run.kuji[kp.id]=null}}
+  R.day++;R.hours=e.hoursPerDay;
+  if(R.day>st.days){save();return result(false)}
+  log(`新的一天：${WD[weekday(R.day)]}`);save();render()}
+function result(win){const st=stage(S.run.stage),R=S.run;if(win&&!S.cleared.includes(st.id))S.cleared.push(st.id);
+  const html=`<h2 class="ic">${I(win?'trophy':'moon')}${win?'破關成功':'挑戰失敗'}</h2><p class="lead">${esc(st.name)}：${esc(st.goalText)}。${win?`第 ${R.day} 天就達成，剩下 ${R.coins} 代幣。`:`${st.days} 天的期限到了，再試一次吧。`}</p><div class="row"><button class="go ic" data-a="stages">${I('stages')}回到關卡選擇</button>${win?'':`<button class="ic" data-a="retry" data-id="${st.id}">${I('retry')}重新挑戰</button>`}</div>`;
+  S.run=null;save();open(html)}
+function checkAfter(got,title,n=1){const R=S.run,st=stage(R.stage),t=theme(R.theme);const fresh=[];
+  got.forEach(id=>{if(!S.dex[id])fresh.push(id);S.dex[id]=1;R.inv[id]=(R.inv[id]||0)+1});
+  const newly=t.achievements.filter(a=>!R.ach.includes(a.id)&&test(a.rule));newly.forEach(a=>{R.ach.push(a.id);R.coins+=a.reward;log(`成就「${a.name}」+${a.reward}`)});
+  const win=test(st.goal);save();
+  drawAnim(got,n).then(()=>open(`<h2>${esc(title)}</h2><div class="grid">${got.map((id,i)=>tile(IT[id],{isNew:fresh.includes(id),d:Math.min(i*70,1400)})).join('')}</div>${newly.length?`<p><b>達成成就：</b>${newly.map(a=>`${esc(a.name)}（+${a.reward}）`).join('、')}</p>`:''}<div class="row" style="margin-top:14px"><button class="go ic" data-a="${win?'win':'close'}">${I(win?'trophy':'check')}${win?'任務完成！':'收下'}</button></div>`))}
+
+/* ---------- 三種抽法 ---------- */
+function kujiState(p){let k=S.run.kuji[p.id];if(!k){k=S.run.kuji[p.id]={left:Object.fromEntries(p.prizes.map(x=>[x.item,x.count]))}}return k}
+const left=k=>Object.values(k.left).reduce((a,b)=>a+b,0);
+function drawOne(k){let r=Math.floor(Math.random()*left(k));for(const id in k.left){r-=k.left[id];if(r<0){k.left[id]--;return id}}}
+function drawKuji(p,n){const k=kujiState(p),L=left(k);n=n==='all'?L:Math.min(n,L);if(!n||!pay(p.price*n))return;const got=[];for(let i=0;i<n;i++)got.push(drawOne(k));
+  if(left(k)===0){got.push(p.lastPrize);S.run.kuji[p.id]=null;log('抽完最後一張，拿到最後賞，店家開了新的一台')}log(`一番賞 ${n} 抽 −${p.price*n}`);checkAfter(got,`一番賞 × ${n}`)}
+function pickR(rates){let r=Math.random(),a=0;for(const k of ORDER){a+=rates[k]||0;if(r<a)return k}return'N'}
+function openPack(p,packs){if(!pay(p.price*packs))return;const R=S.run,by={};p.cards.forEach(id=>(by[IT[id].rarity]=by[IT[id].rarity]||[]).push(id));const got=[];
+  for(let k=0;k<packs;k++){const c=R.pity[p.id]=(R.pity[p.id]||0)+1;const rs=Array.from({length:p.cardsPerPack},()=>pickR(p.rates));const mi=ORDER.indexOf(p.minRarityPerPack);
+    if(!rs.some(r=>ORDER.indexOf(r)>=mi))rs[rs.length-1]=p.minRarityPerPack;
+    if(rs.includes(p.pity.rarity))R.pity[p.id]=0;else if(c>=p.pity.packs){rs[rs.length-1]=p.pity.rarity;R.pity[p.id]=0}
+    rs.forEach(r=>got.push(pick(by[r]||p.cards)))}
+  log(`卡包 ${packs} 包 −${p.price*packs}`);checkAfter(got,`卡包 × ${packs}`,packs)}
+function buyBox(p,whole){const n=whole?p.caseSize:1;if(!pay(p.price*n))return;let got;
+  if(whole){got=shuffle(p.regular.slice(0,p.caseSize));if(Math.random()<p.secret.rate*p.caseSize)got[rnd(0,got.length-1)]=p.secret.item}
+  else got=[Math.random()<p.secret.rate?p.secret.item:pick(p.regular)];
+  log(`盒玩 ${n} 個 −${p.price*n}`);checkAfter(got,whole?'盒玩整盒 12 個':'盒玩 × 1')}
+
+/* ---------- 8-bit 動畫（全部用程式畫的原創像素圖，點一下可跳過） ---------- */
+const OPT=()=>S.opt||(S.opt={});
+const animOn=()=>OPT().anim!==false;
+const W=160,H=112;
+const GLY={'0':'111101101101111','1':'010110010010111','2':'111001111100111','3':'111001111001111','4':'101101111001001','5':'111100111001111','6':'111100111101111','7':'111001010010010','8':'111101111101111','9':'111101111001111','+':'000010111010000','-':'000000111000000','=':'000111000111000','A':'010101111101101','B':'110101110101110','C':'011100100100011','D':'110101101101110','E':'111100110100111','F':'111100110100100','G':'011100101101011','H':'101101111101101','I':'111010010010111','L':'100100100100111','N':'101111111111101','O':'010101101101010','R':'110101110101101','S':'011100010001110','T':'111010010010010','W':'101101111111101','X':'101101010101101','?':'111001010000010','!':'010010010000010',' ':'000000000000000'};
+function F(x,c,X,Y,w,h){if(w<=0||h<=0)return;x.fillStyle=c;x.fillRect(Math.round(X),Math.round(Y),Math.round(w),Math.round(h))}
+function spr(x,rows,pal,X,Y,s=1,flip=false){X=Math.round(X);Y=Math.round(Y);rows.forEach((r,j)=>{for(let i=0;i<r.length;i++){const c=pal[r[flip?r.length-1-i:i]];if(!c)continue;x.fillStyle=c;x.fillRect(X+i*s,Y+j*s,s,s)}})}
+function txt(x,s,X,Y,k,c,al='c',sh='#0008'){s=String(s);const w=s.length*4*k-k;const x0=Math.round(al==='c'?X-w/2:al==='r'?X-w:X);Y=Math.round(Y);
+  for(const d of sh?[1,0]:[0]){x.fillStyle=d?sh:c;[...s].forEach((ch,n)=>{const g=GLY[ch]||GLY['?'];for(let i=0;i<15;i++)if(g[i]==='1')x.fillRect(x0+n*4*k+(i%3)*k+d*k,Y+(i/3|0)*k+d*k,k,k)})}}
+function disc(x,cx,cy,r,c){x.fillStyle=c;cx=Math.round(cx);cy=Math.round(cy);for(let j=-r;j<=r;j++){const w=Math.floor(Math.sqrt(r*r-j*j+r*.6));x.fillRect(cx-w,cy+j,w*2+1,1)}}
+const COIN=[".ooo.","oyyyo","oyWyo","oyyyo",".ooo."],COIN2=[".o.","oyo","oWo","oyo",".o."],CP={o:'#a87400',y:'#ffcf24',W:'#fff6b0'};
+const STAR=["...y...","..yyy..","yyyyyyy",".yyyyy.","..yyy..",".yy.yy.","yy...yy"];
+function mascot(x,cx,cy,c){disc(x,cx-9,cy-10,5,c);disc(x,cx+9,cy-10,5,c);disc(x,cx,cy,12,c);disc(x,cx,cy+3,8,'#fff');F(x,'#1d1312',cx-4,cy,2,3);F(x,'#1d1312',cx+3,cy,2,3);F(x,'#ff9a9a',cx-8,cy+5,3,2);F(x,'#ff9a9a',cx+6,cy+5,3,2);F(x,'#c8443c',cx-1,cy+6,3,1)}
+function coinRain(x,t,cx,cy){for(let i=0;i<9;i++){const d=(t-i*35)/16;if(d<0)continue;const X=cx+(i-4)*.6*d,Y=cy+(-3.4-(i%3)*.5)*d+.13*d*d;if(Y>H)continue;const sp=((t/90|0)+i)%2;spr(x,sp?COIN:COIN2,CP,X-(sp?5:3),Y-5,2)}}
+function rcol(r,t,k=0){return r==='SSR'?`hsl(${Math.round(t/4+k*40)%360},95%,62%)`:{N:'#ffffff',R:'#5aa0ff',SR:'#c27bff'}[r]||'#fff'}
+function burst(x,t,cx,cy,r){const n=r==='SSR'?16:r==='SR'?14:10;for(let a=0;a<n;a++){const an=a/n*Math.PI*2+t/900;x.fillStyle=rcol(r,t,a);for(let d=10;d<100;d+=3){if(((d/3|0)-(t/45|0))%4===0)continue;x.fillRect(Math.round(cx+Math.cos(an)*d),Math.round(cy+Math.sin(an)*d),2,2)}}}
+function sparks(x,t,cx,cy,r,n=10){for(let i=0;i<n;i++){const an=i*2.39996,d=(t/11)*(.6+(i%4)*.25);if(d>90)continue;const X=Math.round(cx+Math.cos(an)*d),Y=Math.round(cy+Math.sin(an)*d);x.fillStyle=rcol(r,t,i);x.fillRect(X-2,Y,5,1);x.fillRect(X,Y-2,1,5)}}
+function flash(x,t,at,ms=240){const k=(t-at)/ms;if(k>=0&&k<1){x.fillStyle=`rgba(255,255,255,${(1-k).toFixed(2)})`;x.fillRect(0,0,W,H)}}
+/* 8-bit 音效 */
+let AC;function snd(ns){if(OPT().snd===false||!ns)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const t0=AC.currentTime+.01;
+  ns.forEach(([f,s,d,ty])=>{const o=AC.createOscillator(),g=AC.createGain();o.type=ty||'square';o.frequency.setValueAtTime(f,t0+s);g.gain.setValueAtTime(.045,t0+s);g.gain.exponentialRampToValueAtTime(.0001,t0+s+d);o.connect(g);g.connect(AC.destination);o.start(t0+s);o.stop(t0+s+d+.03)})}catch(e){}}
+const SFX={coin:[[988,0,.07],[1319,.07,.22]],tick:[[1760,0,.03]],hop:[[330,0,.06],[440,.05,.06]],pop:[[220,0,.05],[660,.04,.12]],
+  N:[[523,0,.12],[659,.1,.2]],R:[[523,0,.1],[659,.08,.1],[784,.16,.25]],SR:[[523,0,.08],[659,.07,.08],[784,.14,.08],[1047,.21,.3]],
+  SSR:[[523,0,.08],[659,.07,.08],[784,.14,.08],[1047,.21,.08],[1319,.28,.08],[1568,.35,.5]],lose:[[392,0,.15],[311,.15,.3]]};
+/* 播放器：畫在 160×112 的小畫布，放大顯示；點畫面、按 Esc/Enter/空白鍵跳過 */
+function play(scene,o){return new Promise(res=>{if(!animOn())return res();
+  const ov=$('#ov'),box=$('#ovb');box.className='box px';box.innerHTML=`<canvas width="${W}" height="${H}" role="img" aria-label="${esc(o.label||'動畫')}"></canvas><p class="skip">${I('play')}點一下畫面跳過</p>`;ov.classList.add('on','anim');
+  const x=box.querySelector('canvas').getContext('2d'),t0=performance.now(),fired={},once=(k,f)=>{if(!fired[k]){fired[k]=1;f()}};let done=false,raf;
+  const end=()=>{if(done)return;done=true;cancelAnimationFrame(raf);ov.removeEventListener('pointerdown',skip);removeEventListener('keydown',kd,true);box.className='box';ov.classList.remove('on','anim');res()};
+  const skip=()=>{if(performance.now()-t0>200)end()};
+  const kd=e=>{if(['Escape','Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();end()}};
+  ov.addEventListener('pointerdown',skip);addEventListener('keydown',kd,true);
+  const loop=now=>{const t=now-t0;x.imageSmoothingEnabled=false;x.clearRect(0,0,W,H);scene(x,Math.min(t,o.dur),o,once);if(t>=o.dur)return end();raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop);setTimeout(end,o.dur+400)})}
+
+/* 打工場景 */
+const GOODS=['#f25f5c','#4d7cfe','#ffcf24','#18a999','#8e7cc3','#ef7d22'];
+const JOB_SC={
+  store(x,t,p,f,o,once){F(x,'#ffeccf',0,0,W,H);
+    for(let s=0;s<3;s++){const y=22+s*20;F(x,'#c98a4b',4,y,152,3);for(let i=0;i<18;i++)F(x,GOODS[(i*7+s*3)%6],7+i*8.4,y-8+(i%3),6,8-(i%3))}
+    F(x,'#d9c3a5',0,92,W,20);hero(x,68,40,{shirt:'#2f9e44',arm:f});o.hx=80;o.hy=40;
+    F(x,'#b0703c',20,68,120,24);F(x,'#d08a4c',20,66,120,3);F(x,'#8d5a2b',20,90,120,2);
+    F(x,'#333',58,60,8,6);F(x,(t/120|0)%2?'#ff3b30':'#7a1410',59,61,6,2);
+    for(let k=0;k<6;k++){const X=170-(t-k*300)*.08;if(X<-10||X>170)continue;F(x,GOODS[k],X,58,8,8);F(x,'#fff',X+2,60,4,2);
+      if(X<62&&X>44){once('b'+k,()=>snd(SFX.tick));if(X>54)F(x,'#ff3b30',X-2,57,12,1)}}},
+  deliver(x,t,p,f,o,once){F(x,'#8fd3ff',0,0,W,H);F(x,'#fff',(170-t*.02)%200-20,14,22,6);F(x,'#fff',(170-t*.02)%200-14,10,10,4);
+    const off=t*.06,k0=Math.floor(off/36);
+    for(let i=-1;i<6;i++){const n=((i+k0)%5+5)%5,X=i*36-(off%36),h=[34,48,40,56,30][n];F(x,['#f4a6a6','#ffd59e','#b8d8a8','#c3b6f0','#9fd4e8'][n],X,80-h,32,h);for(let wy=80-h+5;wy<74;wy+=9)for(let wx=4;wx<28;wx+=8)F(x,'#ffffff99',X+wx,wy,4,5)}
+    F(x,'#4a4a5a',0,80,W,32);F(x,'#6a6a7a',0,80,W,2);const d=(t*.16)%24;for(let X=-d;X<W;X+=24)F(x,'#fff',X,98,12,2);
+    const sx=52,sy=62+f;for(let i=0;i<4;i++)F(x,'#ffffffcc',sx-14-((t*.3+i*37)%40),sy+6+i*5,10,1);
+    F(x,'#ffcf24',sx-2,sy+2,14,12);F(x,'#c98a00',sx-2,sy+7,14,1);hero(x,sx+8,sy-12,{shirt:'#ef7d22',apron:'#ef7d22',hair:'#d7261e'});
+    F(x,'#d7261e',sx,sy+16,34,8);F(x,'#ff5a4f',sx+24,sy+10,8,6);F(x,'#333',sx+30,sy+4,2,8);
+    for(const wx of[sx+2,sx+25]){F(x,'#222',wx,sy+22,9,9);F(x,'#aaa',wx+3,sy+25,3,3)}o.hx=sx+20;o.hy=sy-12},
+  flyer(x,t,p,f,o,once){F(x,'#bfe6ff',0,0,W,H);F(x,'#e9d8c4',0,24,W,64);for(let i=0;i<4;i++){F(x,'#9fc6de',8+i*40,40,28,24);F(x,'#8a5a2b',8+i*40,38,28,3)}
+    F(x,'#cfc6b8',0,88,W,24);for(let X=0;X<W;X+=16)F(x,'#b9b0a2',X,88,1,24);
+    for(let k=0;k<3;k++){const X=180-((t*.045+k*70)%220),c=['#4d7cfe','#18a999','#8e7cc3'][k];hero(x,X,60,{shirt:c,apron:c,hair:['#2a1a10','#e0a100','#7c5c3c'][k],walk:1,t,flip:true})}
+    hero(x,24,60,{shirt:'#ffcf24',apron:'#ffcf24',arm:f});o.hx=36;o.hy=60;
+    for(let k=0;k<7;k++){const d=t-k*260;if(d<0||d>800)continue;once('f'+k,()=>snd(SFX.tick));const q=d/800,X=46+q*80,Y=64-Math.sin(q*Math.PI)*26,w=(d/100|0)%2?6:3;F(x,'#fff',X,Y,w,7);F(x,'#d7261e',X,Y+2,w,1)}},
+  tutor(x,t,p,f,o,once){F(x,'#f3e6d0',0,0,W,H);F(x,'#c9a77c',0,90,W,22);F(x,'#8a5a2b',14,8,108,52);F(x,'#2e5d43',17,11,102,46);
+    const L=['1+2=3','4X2=8'],nv=Math.floor(Math.min(p*1.3,1)*10);let c=0;L.forEach((s,j)=>{txt(x,s.slice(0,Math.max(0,nv-c)),24,17+j*18,2,'#f4f4e8','l',null);c+=s.length});
+    if(nv>0&&nv<10)once('c'+nv,()=>snd(SFX.tick));
+    hero(x,124,50,{shirt:'#4d7cfe',apron:'#4d7cfe',arm:1,flip:true});o.hx=136;o.hy=50;
+    hero(x,46,62+(f&&p<.6?1:0),{shirt:'#18a999',apron:'#18a999',hair:'#e0a100'});F(x,'#a86a35',30,80,56,5);F(x,'#8a5a2b',34,85,4,7);F(x,'#8a5a2b',78,85,4,7);
+    F(x,'#fff',70,44,12,14);F(x,'#fff',68,52,3,3);txt(x,p<.55?'?':'!',76,46,2,'#d7261e','c',null)},
+  market(x,t,p,f,o,once){F(x,'#8fd3ff',0,0,W,H);F(x,'#e2d3b5',0,84,W,28);F(x,'#8a5a2b',28,22,4,66);F(x,'#8a5a2b',128,22,4,66);
+    for(let i=0;i<14;i++){const c=i%2?'#fff':'#d7261e';F(x,c,24+i*8,14,8,12);F(x,c,26+i*8,26,4,3)}
+    hero(x,68,42,{shirt:'#e86fa8'});o.hx=80;o.hy=42;F(x,'#c98a4b',30,66,100,22);F(x,'#a86a35',30,66,100,3);
+    (o.cols||GOODS).slice(0,6).forEach((c,i)=>{const X=36+i*15;F(x,c,X,58,9,8);F(x,'#fff',X+2,60,5,4);F(x,'#1d1312',X+3,61,1,1);F(x,'#1d1312',X+5,61,1,1)});
+    for(let k=0;k<3;k++){const d=t-k*620;if(d<0)continue;let X,cn=null;if(d<300)X=170-d*.2;else if(d<520){X=110;once('m'+k,()=>snd(SFX.coin));cn=40-(d-300)*.08}else X=110+(d-520)*.25;
+      const c=['#4d7cfe','#2f9e44','#ef7d22'][k];if(X<170)hero(x,X,60,{shirt:c,apron:c,hair:['#2a1a10','#7c5c3c','#e0a100'][k],walk:cn==null,t,flip:true});if(cn!=null)spr(x,COIN,CP,X+7,cn,2)}}};
+function sceneJob(x,t,o,once){const D=o.dur-700,p=Math.min(t/D,1),f=(t/160|0)%2;(JOB_SC[o.id]||JOB_SC.store)(x,Math.min(t,D),p,t>D?0:f,o,once);
+  F(x,'#0008',112,4,44,10);F(x,'#ffffff33',114,6,40,6);F(x,'#ffcf24',114,6,40*p,6);
+  if(t>D){const d=t-D;once('c',()=>snd(SFX.coin));coinRain(x,d,o.hx,o.hy);const ty=Math.round(34-Math.min(d/150,1)*10),tw=String(o.earn).length*12+9;F(x,'#1d1312cc',80-tw/2-5,ty-4,tw+10,23);txt(x,'+'+o.earn,80,ty,3,'#ffcf24','c','#5a3a00')}}
+
+/* 主角：8-bit 火柴人（cx 是身體中線，fy 是腳底） */
+function line(x,x0,y0,x1,y1,c,w=2){x.fillStyle=c;x0=Math.round(x0);y0=Math.round(y0);x1=Math.round(x1);y1=Math.round(y1);const dx=Math.abs(x1-x0),dy=Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx-dy,n=0;
+  for(;n<400;n++){x.fillRect(x0-(w>>1),y0-(w>>1),w,w);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>-dy){e-=dy;x0+=sx}if(e2<dx){e+=dx;y0+=sy}}}
+function stick(x,cx,fy,o={}){const c=o.c||'#1d1312',d=o.flip?-1:1,t=o.t||0;let b=o.bob||0;
+  let la=.35,ra=-.35,a1=-.35,a2=.35;
+  if(o.walk){const s=Math.sin(t/80)*.6;la=s;ra=-s;a1=-s*.8;a2=s*.8;b+=Math.abs(Math.cos(t/80))>.9?-1:0}
+  if(o.arm)a2=2.5;
+  if(o.cheer){a1=-2.4;a2=2.4;b-=Math.round(Math.abs(Math.sin(t/90))*5);la=.5;ra=-.5}
+  if(o.slump){a1=-.12;a2=.12;b+=1}
+  const hip=fy-13+b,sh=hip-14,hy=sh-7,P=(ox,oy,a,L)=>[ox+Math.sin(a)*L*d,oy+Math.cos(a)*L];
+  const l1=P(cx,hip,la,13),l2=P(cx,hip,ra,13);line(x,cx,hip,l1[0],l1[1],c);line(x,cx,hip,l2[0],l2[1],c);
+  line(x,cx,sh,cx,hip,c);
+  const h1=o.lt||P(cx,sh,a1,11),h2=o.rt||P(cx,sh,a2,11);line(x,cx,sh,h1[0],h1[1],c);line(x,cx,sh,h2[0],h2[1],c);
+  if(o.hold)F(x,o.hold,h2[0]-3,h2[1]-5,7,5);
+  disc(x,cx,hy,6,c);disc(x,cx,hy,5,o.face||'#fff');
+  const ey=o.slump?hy:hy-1;F(x,'#1d1312',cx+1*d-(d<0?1:0),ey,1,2);F(x,'#1d1312',cx+4*d-(d<0?1:0),ey,1,2);F(x,'#ff8a8a',cx+4*d-(d<0?1:0),hy+2,2,1);
+  if(o.cheer)F(x,'#1d1312',cx+2*d-(d<0?1:0),hy+2,2,2);
+  if(o.hat){F(x,o.hat,cx-5,hy-7,11,3);F(x,o.hat,cx-4,hy-9,9,2);F(x,o.hat,d>0?cx+3:cx-9,hy-5,7,2)}}
+const lerp=(a,b,q)=>a+(b-a)*Math.max(0,Math.min(1,q));
+function hero(x,X,Y,o={}){stick(x,X+12,Y+28,{c:o.ink,hat:o.shirt||'#d7261e',walk:o.walk,t:o.t,arm:o.arm,flip:o.flip})}
+
+/* 抽獎場景：火柴人走過去抽 */
+function sceneKuji(x,t,o,once){const r=o.r,RV=1500,bx=72,by=64;F(x,'#7a1410',0,0,W,H);for(let X=0;X<W;X+=16)F(x,'#8d1a14',X,0,8,H);F(x,'#4a2010',0,90,W,22);F(x,'#6a3018',0,90,W,2);
+  if(t>RV){burst(x,t-RV,104,44,r);sparks(x,t-RV,104,44,r,14)}
+  const so={c:'#fff',hat:'#ffcf24',t};let fx=46;
+  if(t<500){fx=lerp(-8,46,t/500);so.walk=1;once('s',()=>snd(SFX.hop))}
+  else if(t<800)so.rt=[lerp(56,bx+26,(t-500)/300),lerp(68,by+4,(t-500)/300)];
+  else if(t<1050){once('g',()=>snd(SFX.tick));const q=(t-800)/250;so.rt=[lerp(bx+26,66,q),lerp(by+4,38,q)];so.hold='#ff8a3d'}
+  else if(t<RV)so.rt=[lerp(66,56,(t-1050)/200),lerp(38,62,(t-1050)/200)];
+  else{if(r==='SR'||r==='SSR')so.cheer=1;else so.arm=1}
+  stick(x,fx,90,so);
+  const sh=t>500&&t<800?Math.round(Math.sin(t/20)):0;F(x,'#b01c15',bx+sh,by,52,26);F(x,'#d7261e',bx+2+sh,by+3,48,21);F(x,'#ffcf24',bx+8+sh,by+8,36,12);F(x,'#fff1c9',bx+11+sh,by+10,30,8);for(let i=0;i<30;i+=6)F(x,'#ff8a3d',bx+11+sh+i,by+10,3,8);F(x,'#2a0a08',bx+16+sh,by,20,4);
+  if(t>=1050){const q=Math.min((t-1050)/300,1),e=1-(1-q)*(1-q),w=Math.round(8+e*48),h=Math.round(6+e*32),wb=t>1350&&t<RV?Math.round(Math.sin(t/18)):0,cx=Math.round(lerp(66,104,e)),cy=Math.round(lerp(38,44,e)),X=cx-(w>>1)+wb,Y=cy-(h>>1);
+    F(x,'#c9a24a',X-1,Y-1,w+2,h+2);F(x,'#fff1c9',X,Y,w,h);
+    if(t<RV){F(x,'#ff8a3d',X,Y,w,h);for(let i=1;i<w-1;i+=4)F(x,'#fff1c9',X+i,Y+(h>>1),2,1)}
+    else{const k=Math.min((t-RV)/180,1);if(k>.4)txt(x,o.g,cx,Y+6,5,r==='SSR'?'#d7261e':r==='SR'?'#8b3fd9':'#3a3a5c','c','#0002');F(x,'#ff8a3d',X,Y,w,h*(1-k))}}
+  if(t>RV){once('rv',()=>snd(SFX[r]));const lb=((o.n>1?'X'+o.n:'')+(o.last?' +LAST':'')).trim();if(lb)txt(x,lb,104,96,2,'#fff')}
+  flash(x,t,RV)}
+function scenePack(x,t,o,once){const r=o.r,RV=1250;F(x,'#10163a',0,0,W,H);for(let i=0;i<26;i++)if(((t/220|0)+i)%5)F(x,'#ffffff66',(i*53)%W,(i*37)%H,1,1);F(x,'#1c2452',0,100,W,12);
+  if(t>RV){burst(x,t-RV,98,34,r);const q=Math.min((t-RV)/400,1);for(let i=0;i<3;i++){const X=98+(i-1)*Math.round(q*22)-8,Y=Math.round(42-q*34)+(i===1?-4:0);F(x,i===1?rcol(r,t):'#c9a24a',X-1,Y-1,18,24);F(x,'#24306e',X,Y,16,22);spr(x,STAR,{y:'#ffcf24'},X+5,Y+8)}}
+  const s=t<1050?Math.round(Math.sin(t/(t>600?16:40))*Math.min(t/400,1)*2):0,X=76+s,Y=34,w=44,h=66;
+  const so={c:'#fff',hat:'#4d7cfe',t};
+  if(t<1050){so.lt=[X,Y+44];so.rt=[X,Y+30]}else if(t<RV){once('t',()=>snd(SFX.pop));so.lt=[X,Y+44];so.rt=[lerp(X,X+4,(t-1050)/200),lerp(Y+30,Y+2,(t-1050)/200)]}else if(r==='SR'||r==='SSR')so.cheer=1;else so.arm=1;
+  F(x,'#7a86a8',X,Y,w,h);F(x,'#c8d0e4',X+2,Y+2,w-4,h-4);F(x,o.col,X+2,Y+24,w-4,18);spr(x,STAR,{y:'#ffcf24'},X+15,Y+26,2);
+  const gx=((t*.14)%120)-40;for(let j=0;j<h-4;j++){const xx=Math.round(gx+j*.5);if(xx>2&&xx<w-6)F(x,'#ffffffaa',X+xx,Y+2+j,4,1)}
+  for(let i=0;i<w;i+=4)F(x,'#7a86a8',X+i,Y+h,2,2);
+  if(t<RV){F(x,'#aab4cc',X,Y,w,9);for(let i=0;i<w;i+=4)F(x,'#7a86a8',X+i,Y-2,2,2)}
+  else{F(x,'#10163a',X+2,Y,w-4,3);const k=(t-RV)/16;F(x,'#aab4cc',X+k*2.5,Y-k*3+k*k*.12,w,9)}
+  stick(x,52+s,100,so);
+  if(t>RV)once('rv',()=>snd(SFX[r]));if(o.n>1)txt(x,'X'+o.n,154,4,2,'#fff','r');flash(x,t,RV)}
+function sceneBox(x,t,o,once){const r=o.r,RV=1400,bc=104;F(x,'#ffe3ec',0,0,W,H);for(let Y=4;Y<84;Y+=14)for(let X=((Y/14|0)%2)*10;X<W;X+=20)F(x,'#ffd0df',X,Y,4,4);F(x,'#e9b98c',0,84,W,28);F(x,'#d39a68',0,84,W,3);
+  if(t>RV){burst(x,t-RV,bc,40,r);sparks(x,t-RV,bc,40,r,12)}
+  let hy=0,sq=0;if(t>400&&t<1100){const ph=((t-400)%350)/350;hy=-Math.round(Math.sin(ph*Math.PI)*9);if(ph<.1||ph>.9)sq=2;if(ph<.1)once('hop'+((t-400)/350|0),()=>snd(SFX.hop))}
+  if(t>RV-120)mascot(x,bc,Math.round(64-Math.min((t-RV+120)/400,1)*36),o.col);
+  const X=bc-22-sq,Y=46+hy+sq,w=44+sq*2,h=40-sq;
+  F(x,'#4aa3e0',X+w,Y+3,4,h-3);F(x,'#7cc6ff',X,Y,w,h);if(t<RV)txt(x,'?',X+(w>>1),Y+12,4,'#fff','c','#0003');
+  const so={hat:'#e86fa8',t};let fx=66;
+  if(t<400){fx=lerp(-8,66,t/400);so.walk=1}else if(t<1100){so.lt=[X,Y+22];so.rt=[X,Y+10]}else if(t<1250)so.rt=[lerp(X,X+10,(t-1100)/150),lerp(Y+10,Y-14,(t-1100)/150)];else if(t<RV)so.arm=1;else if(r==='SR'||r==='SSR')so.cheer=1;else so.arm=1;
+  stick(x,fx,88,so);
+  if(t<1250){F(x,'#b5e2ff',X+2,Y-6,w,6);F(x,'#ff8ab3',X-1,Y-2,w+5,5)}else{once('p',()=>snd(SFX.pop));const k=(t-1250)/16;F(x,'#b5e2ff',X+2+k*2,Y-6-k*3+k*k*.12,w,6);F(x,'#ff8ab3',X-1+k*2,Y-2-k*3+k*k*.12,w+5,5)}
+  if(t>RV)once('rv',()=>snd(SFX[r]));if(o.n>1)txt(x,'X'+o.n,154,100,2,'#8a3a5a','r',null);flash(x,t,RV)}
+function sceneLotto(x,t,o,once){const RV=1500,mc=68,cs=['#f25f5c','#4d7cfe','#ffcf24','#18a999','#8e7cc3','#ef7d22','#ffffff'];F(x,'#2a1f4a',0,0,W,H);F(x,'#3a2d63',0,86,W,26);
+  if(t>RV&&o.win){burst(x,t-RV,mc,90,'SSR');sparks(x,t-RV,mc,90,'SSR',12)}
+  F(x,'#d7261e',mc-18,68,36,20);F(x,'#b01c15',mc-24,86,48,4);F(x,'#ffcf24',mc-4,72,8,8);disc(x,mc,40,28,'#ffffff');disc(x,mc,40,26,'#4a3a7a');
+  const sp=t<1100?1:.4;for(let i=0;i<7;i++){const a=t/170*sp*(1+i*.13)+i*2.1;disc(x,mc+Math.cos(a)*(12+(i%3)*4),42+Math.sin(a*1.3)*13,3,cs[i])}F(x,'#ffffff55',mc-18,24,3,12);
+  const ca=t/140,hx=mc+34+Math.cos(ca)*5,hy2=52+Math.sin(ca)*5;F(x,'#9a9ab0',mc+28,51,8,2);
+  const so={c:'#fff',hat:'#ffcf24',flip:true,t};
+  if(t<1100){so.rt=[hx,hy2];F(x,'#ffcf24',hx-2,hy2-2,4,4);if((t/200|0)%2)once('k'+(t/200|0),()=>snd(SFX.tick))}else{F(x,'#ffcf24',mc+37,50,4,4);if(t>RV){if(o.win)so.cheer=1;else so.slump=1}}
+  stick(x,118,88,so);
+  if(t>1100){const q=Math.min((t-1100)/400,1);disc(x,mc,Math.round(76+q*14),4,t>RV?(o.win?'#ffcf24':'#9a9ab0'):'#ffffff')}
+  if(t>RV){once('rv',()=>snd(o.win?SFX.SSR:SFX.lose));if(o.win)txt(x,'+'+o.amt,80,6,3,'#ffcf24','c','#5a3a00')}
+  if(o.win)flash(x,t,RV)}
+const icol=it=>{const t=theme(it.theme),ci=t.chars.findIndex(c=>(it.tags||[]).includes(c.id));return it.tags.length!==1||ci<0?'#e0a800':t.chars[ci].c};
+function drawAnim(got,n){const best=got.reduce((a,id)=>ORDER.indexOf(IT[id].rarity)>ORDER.indexOf(a)?IT[id].rarity:a,'N'),top=IT[got.find(id=>IT[id].rarity===best)],cat=IT[got[0]].category,ex=best==='SSR'?400:best==='SR'?200:0;
+  if(cat==='kuji'){const gs=got.map(id=>IT[id].grade).filter(g=>g&&g.length===1).sort();return play(sceneKuji,{dur:2300+ex,r:best,g:gs[0]||'A',n:gs.length,last:got.some(id=>IT[id].grade==='最後'),label:'一番賞抽籤動畫'})}
+  if(cat==='card')return play(scenePack,{dur:2200+ex,r:best,col:icol(top),n,label:'開卡包動畫'});
+  return play(sceneBox,{dur:2300+ex,r:best,col:icol(top),n:got.length,label:'拆盒玩動畫'})}
+
+/* ---------- 畫面 ---------- */
+const I=n=>`<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const C=n=>`<span class="ic">${I('coin')}${n}</span>`;
+const big=(a,icon,label,price,o={})=>`<button class="big${o.go===false?'':' go'}" data-a="${a}"${o.n!=null?` data-n="${o.n}"`:''}${o.dis?' disabled':''}><span class="pic">${I(icon)}${o.x?`<em>×${o.x}</em>`:''}</span><span class="lb">${label}</span><span class="pr">${I('coin')}${price}</span></button>`;
+const hint=t=>`<p class="hint">${I('bulb')}<span>${t}</span></p>`;
+const TABS_RUN=[['goal','任務'],['work','打工'],['kuji','一番賞'],['pack','卡包'],['box','盒玩'],['bag','背包']];
+const TABS_OUT=[['stages','關卡'],['dex','圖鑑'],['setup','設定']];
+function view(){const h=location.hash.slice(1);const tabs=S.run?TABS_RUN.concat(TABS_OUT.slice(1)):TABS_OUT;return tabs.some(t=>t[0]===h)?h:tabs[0][0]}
+function render(){const v=view(),R=S.run;const tabs=R?TABS_RUN.concat(TABS_OUT.slice(1)):TABS_OUT;
+  $('#nav').innerHTML=tabs.map(([k,l])=>`<a href="#${k}" class="${k===v?'on':''}"${k===v?' aria-current="page"':''}>${I(k)}${l}</a>`).join('');
+  if(R){const st=stage(R.stage),e=GAME.economy;$('#stat').innerHTML=`<div>${I('cal')}<span><span>${esc(theme(R.theme).name)}｜${esc(st.name)}</span><b>第 ${R.day} / ${st.days} 天 ${WD[weekday(R.day)]}</b></span></div><div class="clock">${I('clock')}<span><span>${clock()}，剩 ${R.hours} 小時</span><i><u style="width:${R.hours/e.hoursPerDay*100}%"></u></i></span></div><div class="coin">${I('coin')}<span><span>代幣</span><b>${R.coins}</b></span></div>`}
+  else $('#stat').innerHTML=`<div>${I('trophy')}<span><span>已破關</span><b>${S.cleared.length} / ${GAME.stages.length}</b></span></div>`;
+  const goal=R&&!['dex','setup'].includes(v)?(()=>{const st=stage(R.stage),[a,b]=prog(st.goal);return`<div class="goal">${I('goal')}<b>${esc(st.goalText)}</b><span>${a} / ${b}</span><div class="bar"><u style="width:${a/b*100}%"></u></div><button class="go ic" data-a="end">${I('moon')}結束這天</button></div>`})():'';
+  $('#main').innerHTML=goal+V[v]();}
+const V={
+  stages(){return`<h2>選擇關卡</h2><p class="lead">每一關都要在限定天數內打工賺錢、抽寶，完成任務就破關。每關開始時背包清空，圖鑑會一直保留。</p><div class="st">${GAME.stages.map((s,i)=>{const lock=i>0&&!S.cleared.includes(GAME.stages[i-1].id),ok=S.cleared.includes(s.id),t=theme(s.theme);
+    return`<div class="panel${lock?' lock':''}"><div class="banner">${t.pools.find(p=>p.kind==='blindbox').regular.slice(0,3).map(id=>art(IT[id])).join('')}</div><span class="tag${ok?' ok':''}">${ok?'已破關':`第 ${i+1} 關`}｜${esc(t.name)}</span><h2>${esc(s.name)}</h2><p class="hint">${I('goal')}<b>${esc(s.goalText)}</b></p><div class="chips"><span class="chip">${I('cal')}${s.days} 天</span><span class="chip">${I('coin')}${s.startCoins}</span></div>${hint(esc(s.tip))}<button class="go ic" data-a="start" data-id="${s.id}" ${lock?'disabled':''}>${I(lock?'lock':'play')}${lock?'先破前一關':S.run&&S.run.stage===s.id?'繼續':'開始'}</button></div>`}).join('')}</div>`},
+  goal(){const R=S.run,st=stage(R.stage),t=theme(R.theme),e=GAME.economy;return`<div class="panel"><h2>${esc(st.name)}</h2>${hint(esc(st.tip))}<div class="chips" style="margin-top:10px"><span class="chip">${I('clock')}每天 ${e.startHour}:00 起 ${e.hoursPerDay} 小時</span><span class="chip">${I('work')}打工花時間</span><span class="chip">${I('kuji')}抽獎不花時間</span><span class="chip">${I('moon')}每晚生活費 ${C(e.livingCost)}</span></div></div>
+    <div class="panel"><h2 class="ic">${I('trophy')}額外成就</h2>${t.achievements.map(a=>{const[x,y]=prog(a.rule),d=R.ach.includes(a.id);return`<div class="ach${d?' done':''}"><div><b>${esc(a.name)}</b><div class="note">${esc(a.desc)}｜獎勵 ${C(a.reward)}</div></div><div><div class="bar"><u style="width:${x/y*100}%"></u></div><span class="note">${x} / ${y}</span></div></div>`}).join('')}</div>
+    <div class="panel"><h2 class="ic">${I('list')}行動紀錄</h2><ul class="log">${R.log.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div><div class="row"><button class="ic" data-a="quit">${I('x')}放棄這關</button></div>`},
+  work(){const R=S.run,wd=weekday(R.day);return`<h2>打工</h2><p class="lead">今天是${WD[wd]}，現在 ${clock()}，還剩 ${R.hours} 小時。時間用完就按「結束這天」。</p><div class="jobs">${GAME.jobs.map(j=>{let why='';if(j.fromDay&&R.day<j.fromDay)why=`第 ${j.fromDay} 天起開放`;else if(j.weekdays&&!j.weekdays.includes(wd))why='只有週末';else if(R.hours<j.hours)why='時間不夠';
+    const pay=j.pay[0]===j.pay[1]?j.pay[0]:`${j.pay[0]}–${j.pay[1]}`;
+    return`<div class="job"><div class="jh"><span>${I(j.icon||j.id)}</span><b>${esc(j.name)}</b></div><div class="chips"><span class="chip">${I('clock')}${j.hours} 小時</span><span class="chip">${I('coin')}${pay}</span></div><p>${esc(j.desc)}</p><button class="go ic" data-a="job" data-id="${j.id}" ${why?'disabled':''}>${I(why?'lock':'work')}${why||'去上班'}</button></div>`}).join('')}</div>`+V.lotto()+V.market()},
+  lotto(){const R=S.run,L=GAME.economy.lottery,used=R.lotto&&R.lotto.day===R.day?R.lotto.n:0;return`<div class="panel" style="margin-top:18px"><h2 class="ic">${I('lotto')}樂透</h2><div class="row" style="align-items:stretch">${big('lotto','lotto','買 1 張',L.price,{dis:used>=L.perDay,x:L.perDay-used})}<div style="flex:1 1 240px"><div class="chips">${L.prizes.map(z=>`<span class="chip">${esc(z[2])} ${C(z[0])} ${(z[1]*100).toFixed(1)}%</span>`).join('')}</div>${hint(`以小搏大：不花時間，每天最多 ${L.perDay} 張。平均起來會虧，但頭獎 ${L.prizes[0][0]} 可能直接翻盤。`)}</div></div></div>`},
+  market(){const ds=dupes();const tot=ds.reduce((a,id)=>a+quote(id).p*(S.run.inv[id]-1),0);return`<div class="panel"><h2 class="ic">${I('resale')}二手市場</h2>${hint('重複的道具和卡片可以賣掉換錢。每天行情隨機，有時會有高價收購的熱門品，賣出不花時間。')}${ds.length?`<div class="row" style="margin:12px 0"><button class="go ic" data-a="sellall">${I('resale')}全部重複品照今天行情賣出 ${C(tot)}</button></div><div class="grid">${ds.map(id=>{const q=quote(id),it=IT[id];return`<div class="tile r-${it.rarity}"><em>×${S.run.inv[id]-1}</em>${art(it)}<b>${esc(it.name)}</b><div class="chips" style="justify-content:center;margin:4px 0"><span class="chip" style="color:${q.hot?'var(--red2)':q.f>=1?'var(--ok)':'var(--mut)'}">${I(q.hot?'fire':q.f>=1?'up':'down')}${q.p}</span></div><button class="ic" style="width:100%;justify-content:center" data-a="sell1" data-id="${id}">${I('coin')}賣 1 個</button></div>`}).join('')}</div>`:'<p>目前沒有重複品。</p>'}</div>`},
+  kuji(){return theme(S.run.theme).pools.filter(p=>p.kind==='kuji').map(p=>{const k=kujiState(p),L=left(k),tot=p.prizes.reduce((a,x)=>a+x.count,0);const gs=[...new Set(p.prizes.map(x=>x.grade))];
+    return`<div class="panel"><h2>${esc(p.name)}</h2><div class="row" style="margin-bottom:14px">${big('kuji','kuji','抽 1 次',p.price,{n:1,x:1})}${big('kuji','kuji','抽 5 次',p.price*5,{n:5,x:5,dis:L<5})}${big('kuji','trophy','包台',p.price*L,{n:'all',go:false,x:L})}</div><p class="lead">籤池共 ${tot} 張，剩 <b>${L}</b> 張；抽到最後一張的人另得最後賞。</p><div class="board">${gs.map(g=>{const ps=p.prizes.filter(x=>x.grade===g),l=ps.reduce((a,x)=>a+k.left[x.item],0),t=ps.reduce((a,x)=>a+x.count,0);return`<div class="gr${l?'':' out'}"><div class="L">${g}</div><div><div class="nm"><span class="thumb">${art(IT[ps[0].item])}</span><b>${ps.map(x=>esc(IT[x.item].name.replace(/^\S+ /,''))).join('、')}</b></div><div class="bar"><u style="width:${l/t*100}%"></u></div></div><div class="c">${l} / ${t}</div></div>`}).join('')}<div class="gr"><div class="L">最後</div><div><div class="nm"><span class="thumb">${art(IT[p.lastPrize])}</span><b>${esc(IT[p.lastPrize].name)}</b></div></div><div class="c">${I('trophy')}</div></div></div></div>`}).join('')},
+  pack(){const R=S.run;return theme(R.theme).pools.filter(p=>p.kind==='pack').map(p=>{const have=p.cards.filter(id=>R.inv[id]).length;return`<div class="panel"><h2>${esc(p.name)}</h2><div class="row" style="margin-bottom:14px">${big('pack','pack','開 1 包',p.price,{n:1,x:1})}${big('pack','pack','開 10 包',p.price*10,{n:10,x:10})}</div><div class="chips">${ORDER.map(r=>`<span class="chip r-${r}" style="border:2px solid">${r} ${Math.round(p.rates[r]*1000)/10}%</span>`).join('')}</div>${hint(`一包 ${p.cardsPerPack} 張，至少一張 ${p.minRarityPerPack}；再 <b>${p.pity.packs-(R.pity[p.id]||0)}</b> 包必出 ${p.pity.rarity}。`)}<h2 style="margin-top:16px">這一關收集到 ${have} / ${p.cards.length} 種</h2><div class="grid">${p.cards.map(id=>tile(IT[id],{no:!R.inv[id],n:R.inv[id]})).join('')}</div></div>`}).join('')},
+  box(){const R=S.run;return theme(R.theme).pools.filter(p=>p.kind==='blindbox').map(p=>`<div class="panel"><h2>${esc(p.name)}</h2><div class="row" style="margin-bottom:14px">${big('box','box','買 1 盒',p.price,{x:1})}${big('case','box','買整盒',p.price*p.caseSize,{x:p.caseSize})}</div>${hint(`常規 ${p.regular.length} 款機率相同，隱藏版約 1/${Math.round(1/p.secret.rate)}。買整盒 ${p.caseSize} 個保證常規款各一個，隱藏版會取代其中一款。`)}<div class="grid" style="margin-top:16px">${p.regular.concat(p.secret.item).map(id=>tile(IT[id],{no:!R.inv[id],n:R.inv[id]})).join('')}</div></div>`).join('')},
+  bag(){const its=owned();const val=its.reduce((a,it)=>a+(S.run.inv[it.id]-1)*quote(it.id).p,0);return`<div class="panel"><h2>背包</h2><div class="chips" style="margin-bottom:12px"><span class="chip">${I('bag')}${its.length} 種</span><span class="chip">${I('resale')}重複品今天行情約 ${val}</span></div>${hint('重複品可以到打工頁的「二手市場」照當天行情賣掉。')}${its.length?`<div class="grid" style="margin-top:12px">${its.map(it=>tile(it,{n:S.run.inv[it.id]})).join('')}</div>`:'<p>還沒有東西，先去打工再來抽吧。</p>'}</div>`},
+  dex(){return GAME.themes.map(t=>{const n=t.items.filter(it=>S.dex[it.id]).length;return`<div class="panel"><h2 class="ic">${I('dex')}${esc(t.name)} 圖鑑 ${n} / ${t.items.length}</h2><p class="lead">所有關卡抽到過的物品都會留在這裡。</p><div class="grid">${t.items.map(it=>tile(IT[it.id],{no:!S.dex[it.id]})).join('')}</div></div>`}).join('')},
+  setup(){return`<div class="panel"><h2>動畫與音效</h2><div class="row"><button class="ic" data-a="optanim">${I('film')}8-bit 動畫：${animOn()?'開':'關'}</button><button class="ic" data-a="optsnd">${I('sound')}音效：${OPT().snd===false?'關':'開'}</button></div><p class="note">打工和抽獎時會播放像素動畫，點一下畫面就能跳過。</p></div><div class="panel"><h2>存檔</h2><p class="lead">進度只存在這個瀏覽器。換電腦時可以複製存檔，再貼到新電腦的這裡。</p><textarea id="sv" aria-label="存檔內容"></textarea><div class="row" style="margin-top:10px"><button class="ic" data-a="copysave">${I('copy')}複製目前存檔</button><button class="ic" data-a="loadsave">${I('in')}讀取上面的存檔</button><button class="ic" data-a="wipe">${I('trash')}${setupWipe?'再按一次確認清除':'清除全部進度'}</button></div></div><div class="panel"><h2>測試工具</h2><p class="lead">調整數值時用：直接加代幣、加時間。</p><div class="row"><button class="ic" data-a="cheat" ${S.run?'':'disabled'}>${I('coin')}代幣 +1000</button><button class="ic" data-a="time" ${S.run?'':'disabled'}>${I('clock')}時間補滿</button></div></div><p class="note">所有角色與物品都是示範用的原創內容。主題、關卡、工作與機率都在程式開頭的 GAME 設定裡，可以換成自己的主題包。</p>`}
+};
+let setupWipe=false;
+function open(h){$('#ovb').className='box';$('#ovb').innerHTML=h;$('#ov').classList.add('on');const b=$('#ovb button');b&&b.focus()}
+function close(){$('#ov').classList.remove('on');render()}
+
+/* ---------- 事件 ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,R=S.run,t=R&&theme(R.theme);
+  if(a!=='wipe')setupWipe=false;
+  switch(a){
+    case'start':if(R&&R.stage===b.dataset.id){location.hash='#goal';render()}else startStage(b.dataset.id);break;
+    case'retry':close();startStage(b.dataset.id);break;
+    case'stages':$('#ov').classList.remove('on');location.hash='#stages';render();break;
+    case'close':close();break;
+    case'win':$('#ov').classList.remove('on');result(true);break;
+    case'end':endDay();break;
+    case'quit':S.run=null;save();location.hash='#stages';render();break;
+    case'lotto':lotto();break;
+    case'sellall':sell(dupes());break;
+    case'sell1':sellOne(b.dataset.id);break;
+    case'job':doJob(GAME.jobs.find(j=>j.id===b.dataset.id));break;
+    case'kuji':drawKuji(t.pools.find(p=>p.kind==='kuji'),b.dataset.n==='all'?'all':+b.dataset.n);render();break;
+    case'pack':openPack(t.pools.find(p=>p.kind==='pack'),+b.dataset.n);break;
+    case'box':buyBox(t.pools.find(p=>p.kind==='blindbox'),false);break;
+    case'case':buyBox(t.pools.find(p=>p.kind==='blindbox'),true);break;
+    case'optanim':OPT().anim=!animOn();save();render();break;
+    case'optsnd':OPT().snd=OPT().snd===false;save();render();break;
+    case'cheat':R.coins+=1000;save();render();break;
+    case'time':R.hours=GAME.economy.hoursPerDay;save();render();break;
+    case'copysave':{const s=JSON.stringify(S);$('#sv').value=s;navigator.clipboard&&navigator.clipboard.writeText(s).then(()=>toast('已複製存檔'),()=>toast('已放進文字框，請手動複製'));break}
+    case'loadsave':try{const s=JSON.parse($('#sv').value);if(!s||!Array.isArray(s.cleared))throw 0;S=s;save();toast('存檔已讀取');render()}catch(x){toast('存檔格式不對')}break;
+    case'wipe':if(!setupWipe){setupWipe=true;render()}else{setupWipe=false;S={cleared:[],dex:{},run:null};save();toast('已清除');location.hash='#stages';render()}break;
+  }});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#ov').classList.contains('on')){const b=$('#ovb [data-a="close"]');b&&close()}});
+window.addEventListener('hashchange',render);
+index();render();
+}
+</script>
+</body>
+</html>
